@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Доступность автомобилей</title>
+  <style>
+    * { box-sizing: border-box }
+    body { font: 16px/1.5 system-ui, sans-serif; color: #14283a; background: #f2f5f8; margin: 0 }
+    main { max-width: 860px; padding: 48px 24px; margin: auto }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.12; margin: 0 0 14px; letter-spacing: -.035em }
+    h2 { font-size: 1.25rem }
+    p { margin: 0 0 1rem }
+    header p { color: #475b70 }
+    section { background: white; border: 1px solid #d5dfe8; border-radius: 12px; padding: 24px; margin-top: 24px }
+    form { display: flex; flex-wrap: wrap; align-items: end; gap: 14px }
+    label { display: grid; gap: 6px; flex: 1 1 150px; font-weight: 600 }
+    button, input { font: inherit; border-radius: 6px; padding: 9px 12px }
+    input { border: 1px solid #879aad; width: 100%; color: #14283a }
+    button { border: 1px solid #174a73; background: #174a73; color: white; cursor: pointer; font-weight: 650 }
+    button:disabled { opacity: .65; cursor: wait }
+    #status { font-weight: 600; margin-top: 18px }
+    .error { color: #8d291f }
+    #cars { margin-bottom: 0; padding-left: 24px }
+    code { overflow-wrap: anywhere }
+    details { margin-top: 20px; color: #475b70 }
+    pre { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere }
+    aside { margin-top: 20px; color: #475b70 }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Доступность автомобилей</h1>
+      <p>Учебная форма менеджера пункта проката</p>
+    </header>
+    <section aria-label="Поиск по датам">
+      <form id="search">
+        <label>Дата выдачи<input type="date" name="from" value="2026-12-10" required></label>
+        <label>Дата возврата<input type="date" name="to" value="2026-12-12" required></label>
+        <button type="submit">Найти автомобили</button>
+      </form>
+      <p id="status" role="status">Выберите даты и выполните поиск.</p>
+      <ul id="cars" aria-label="Доступные автомобили"></ul>
+      <details>
+        <summary>HTTP-запрос и ответ</summary>
+        <pre id="trace">Запрос ещё не отправлен.</pre>
+      </details>
+    </section>
+    <aside>Учебные данные. Kia Rio занята с 10 до 12 декабря 2026 года, Hyundai Solaris на обслуживании.</aside>
+  </main>
+  <script>
+    const form = document.querySelector("#search");
+    const status = document.querySelector("#status");
+    const list = document.querySelector("#cars");
+    const trace = document.querySelector("#trace");
+    const button = form.querySelector("button");
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const request = "/api/availability?" + new URLSearchParams(new FormData(form));
+      button.disabled = true;
+      list.replaceChildren();
+      status.className = "";
+      status.textContent = "Идёт поиск…";
+      trace.textContent = "GET " + request;
+
+      try {
+        const response = await fetch(request);
+        const data = await response.json();
+        trace.textContent = ["GET " + request, "HTTP " + response.status, JSON.stringify(data, null, 2)].join("\n");
+        if (!response.ok) {
+          status.className = "error";
+          status.textContent = data.error || "Запрос завершился ошибкой.";
+          return;
+        }
+        status.textContent = data.cars.length ? "Доступно автомобилей: " + data.cars.length : "Свободных автомобилей нет.";
+        for (const car of data.cars) {
+          const item = document.createElement("li");
+          item.textContent = car.model;
+          list.append(item);
+        }
+      } catch {
+        status.className = "error";
+        status.textContent = "Связь с сервером недоступна. Проверьте запуск демонстрации.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
